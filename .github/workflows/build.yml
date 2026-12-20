@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -28,7 +28,12 @@ jobs:
           chmod +x gradlew
 
       - name: Run unit tests and build debug APK
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon 2>&1 | tee build.log; then
+            echo "::error::$(grep -E '^(e: |FAILURE:|> |Caused by:|.*FAILED)' build.log | head -n 30 | tr '\n' ' ' | cut -c1-3500)"
+            exit 1
+          fi
 
       - name: Copy APK
         run: cp app/build/outputs/apk/debug/app-debug.apk Darayi-2.0-debug.apk
