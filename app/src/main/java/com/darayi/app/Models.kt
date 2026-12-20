@@ -128,9 +128,11 @@ fun quoteFor(h: Holding, quotes: Map<String, Quote>): Quote? {
     val normalizedKey = symbol(h.key)
     if (normalizedKey.isEmpty()) return null
     if (h.type == CATEGORY_STOCKS) {
-        return quotes[stockQuoteKey(normalizedKey)] ?: quotes[normalizedKey]
+        return quotes[stockQuoteKey(normalizedKey)]
+            ?: quotes[normalizedKey]
+            ?: quotes[h.key]
     }
-    return quotes[normalizedKey]
+    return quotes[normalizedKey] ?: quotes[h.key]
 }
 
 fun activeUsdQuote(quotes: Map<String, Quote>): Quote? =

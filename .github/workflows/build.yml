@@ -31,7 +31,7 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon 2>&1 | tee build.log; then
-            echo "::error::$(grep -E '^(e: |FAILURE:|> |Caused by:|.*FAILED)' build.log | head -n 30 | tr '\n' ' ' | cut -c1-3500)"
+            echo "::error::$(grep -v '^> Task ' build.log | grep -E '(^e: |FAILURE:|Caused by:|FAILED|AssertionError|Exception)' | head -n 30 | tr '\n' ' ' | cut -c1-3500)"
             exit 1
           fi
 
