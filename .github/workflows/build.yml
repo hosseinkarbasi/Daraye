@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Prepare Gradle wrapper
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+
+      - name: Run unit tests and build debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Copy APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Darayi-2.0-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darayi-2.0-debug-apk
+          path: Darayi-2.0-debug.apk
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v2.0-latest"
+          NOTES="بیلد خودکار از کامیت ${GITHUB_SHA::7} — همهٔ تست‌های واحد با موفقیت اجرا شدند."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Darayi-2.0-debug.apk --clobber
+            gh release edit "$TAG" --title "دارایی من ۲.۰ (آخرین نسخه)" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" Darayi-2.0-debug.apk \
+              --title "دارایی من ۲.۰ (آخرین نسخه)" \
+              --notes "$NOTES" \
+              --latest
+          fi
