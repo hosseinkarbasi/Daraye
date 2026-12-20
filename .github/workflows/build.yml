@@ -36,26 +36,26 @@ jobs:
           fi
 
       - name: Copy APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Darayi-2.0-debug.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk Darayi-2.1-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Darayi-2.0-debug-apk
-          path: Darayi-2.0-debug.apk
+          name: Darayi-2.1-debug-apk
+          path: Darayi-2.1-debug.apk
 
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v2.0-latest"
-          NOTES="بیلد خودکار از کامیت ${GITHUB_SHA::7} — همهٔ تست‌های واحد با موفقیت اجرا شدند."
+          TAG="v2.1-latest"
+          NOTES="بیلد خودکار از کامیت ${GITHUB_SHA::7} — بازطراحی کامل UI با تم تیره، فونت Vazirmatn و اعداد فارسی."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" Darayi-2.0-debug.apk --clobber
-            gh release edit "$TAG" --title "دارایی من ۲.۰ (آخرین نسخه)" --notes "$NOTES" --latest
+            gh release upload "$TAG" Darayi-2.1-debug.apk --clobber
+            gh release edit "$TAG" --title "دارایی من ۲.۱ (آخرین نسخه)" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" Darayi-2.0-debug.apk \
-              --title "دارایی من ۲.۰ (آخرین نسخه)" \
+            gh release create "$TAG" Darayi-2.1-debug.apk \
+              --title "دارایی من ۲.۱ (آخرین نسخه)" \
               --notes "$NOTES" \
               --latest
           fi

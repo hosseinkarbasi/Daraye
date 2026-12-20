@@ -32,6 +32,28 @@ val zero: BigDecimal = BigDecimal.ZERO
 
 private fun usDecimalFormat(pattern: String): DecimalFormat =
     DecimalFormat(pattern, DecimalFormatSymbols(Locale.US))
+
+fun persianDigits(text: String): String =
+    buildString(text.length) {
+        for (c in text) {
+            when (c) {
+                in '0'..'9' -> append(('۰'.code + (c - '0')).toChar())
+                else -> append(c)
+            }
+        }
+    }
+
+fun toPersianNumber(formattedAscii: String): String =
+    buildString(formattedAscii.length) {
+        for (c in formattedAscii) {
+            when (c) {
+                in '0'..'9' -> append(('۰'.code + (c - '0')).toChar())
+                ',' -> append('٬')
+                '.' -> append('٫')
+                else -> append(c)
+            }
+        }
+    }
 private val BIDI_AND_INVISIBLE_REGEX = Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF]")
 private val WHITESPACE_REGEX = Regex("[\\s\\u00A0]+")
 
@@ -87,7 +109,7 @@ fun defaultMeasureFor(category: String): String = when (category) {
 }
 
 fun format(n: BigDecimal): String =
-    usDecimalFormat("#,##0.########").format(n)
+    toPersianNumber(usDecimalFormat("#,##0.########").format(n))
 
 fun money(n: BigDecimal): String =
     format(n.setScale(0, RoundingMode.HALF_UP))
@@ -96,7 +118,13 @@ fun usdAmount(n: BigDecimal): String {
     val absVal = n.abs()
     val scale = if (absVal > zero && absVal < BigDecimal.ONE) 4 else 2
     val pattern = if (scale == 4) "#,##0.####" else "#,##0.##"
-    return usDecimalFormat(pattern).format(n.setScale(scale, RoundingMode.HALF_UP))
+    return toPersianNumber(usDecimalFormat(pattern).format(n.setScale(scale, RoundingMode.HALF_UP)))
+}
+
+fun formatPercent(n: BigDecimal, decimals: Int = 2, showPlus: Boolean = true): String {
+    val rounded = n.setScale(decimals, RoundingMode.HALF_UP)
+    val prefix = if (showPlus && rounded > zero) "+" else ""
+    return "$prefix${format(rounded)}٪"
 }
 
 data class Holding(
@@ -162,20 +190,54 @@ data class Valued(
     val toman: BigDecimal?
 )
 
+enum class HoldingSort(val label: String) {
+    VALUE_DESC("بیشترین ارزش"),
+    CHANGE_DESC("بیشترین رشد"),
+    NAME_ASC("حروف الفبا")
+}
+
 fun valued(
     items: List<Holding>,
     quotes: Map<String, Quote>,
-    fx: BigDecimal
-): List<Valued> = items
-    .map { holding ->
+    fx: BigDecimal,
+    sort: HoldingSort = HoldingSort.VALUE_DESC
+): List<Valued> {
+    val mapped = items.map { holding ->
         val quote = quoteFor(holding, quotes)
         Valued(holding, quote, tomanValue(holding, quote, fx))
     }
-    .sortedWith(
-        compareByDescending<Valued> { it.toman != null }
-            .thenByDescending { it.toman }
-            .thenBy { it.holding.name }
-    )
+    val comparator = when (sort) {
+        HoldingSort.VALUE_DESC ->
+            compareByDescending<Valued> { it.toman != null }
+                .thenByDescending { it.toman }
+                .thenBy { it.holding.name }
+        HoldingSort.CHANGE_DESC ->
+            compareByDescending<Valued> { it.quote?.change != null }
+                .thenByDescending { it.quote?.change }
+                .thenByDescending { it.toman != null }
+                .thenByDescending { it.toman }
+                .thenBy { it.holding.name }
+        HoldingSort.NAME_ASC ->
+            compareBy<Valued> { it.holding.name }
+                .thenByDescending { it.toman != null }
+                .thenByDescending { it.toman }
+    }
+    return mapped.sortedWith(comparator)
+}
+
+fun portfolioDailyChange(rows: List<Valued>): BigDecimal? {
+    var weightedSum = zero
+    var weightTotal = zero
+    for (row in rows) {
+        val toman = row.toman ?: continue
+        val change = row.quote?.change ?: continue
+        if (toman <= zero) continue
+        weightedSum = weightedSum.add(toman.multiply(change))
+        weightTotal = weightTotal.add(toman)
+    }
+    if (weightTotal <= zero) return null
+    return weightedSum.divide(weightTotal, 2, RoundingMode.HALF_UP)
+}
 
 internal fun JSONObject.optCleanString(key: String): String? {
     if (isNull(key)) return null

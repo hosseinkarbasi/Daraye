@@ -34,6 +34,8 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var manualFx by mutableStateOf("")
         private set
+    var hideBalances by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(false)
         private set
     var initialized by mutableStateOf(false)
@@ -71,6 +73,7 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
             val loaded = withContext(Dispatchers.IO) {
                 val savedKey = storage.readApiKey()
                 val savedFx = storage.readManualFx()
+                val savedHide = storage.readHideBalances()
                 val startupErrors = mutableListOf<String>()
 
                 var failedHoldings = false
@@ -97,6 +100,7 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
                     quotes = parsedQuotes,
                     apiKey = savedKey,
                     manualFx = savedFx,
+                    hideBalances = savedHide,
                     loadFailed = failedHoldings,
                     loadError = holdingsErrorText,
                     messages = startupErrors
@@ -107,6 +111,7 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
             quotes = loaded.quotes
             apiKey = loaded.apiKey
             manualFx = loaded.manualFx
+            hideBalances = loaded.hideBalances
             loadFailed = loaded.loadFailed
             loadError = loaded.loadError
             initialized = true
@@ -186,6 +191,18 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
             holdingsToSave = updatedHoldings,
             quotesToSave = if (quotesChanged) prunedQuotes else null
         )
+    }
+
+    fun toggleHideBalances() {
+        val next = !hideBalances
+        hideBalances = next
+        viewModelScope.launch {
+            storageMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    storage.writeHideBalances(next)
+                }
+            }
+        }
     }
 
     fun settings(key: String, fxRate: String) {
@@ -268,6 +285,7 @@ class PortfolioViewModel(app: Application) : AndroidViewModel(app) {
         val quotes: Map<String, Quote>,
         val apiKey: String,
         val manualFx: String,
+        val hideBalances: Boolean,
         val loadFailed: Boolean,
         val loadError: String?,
         val messages: List<String>

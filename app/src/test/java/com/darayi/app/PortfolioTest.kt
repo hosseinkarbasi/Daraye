@@ -169,17 +169,46 @@ class PortfolioTest {
     }
 
     @Test
-    fun formattingIsLocaleIndependent() {
+    fun formattingUsesPersianDigitsAndIsLocaleIndependent() {
         val original = Locale.getDefault()
         try {
             Locale.setDefault(Locale.GERMANY)
-            assertEquals("1,234,567.5", format(n("1234567.5")))
-            assertEquals("1,234,568", money(n("1234567.5")))
-            assertEquals("12.35", usdAmount(n("12.346")))
-            assertEquals("0.0015", usdAmount(n("0.001477")))
+            assertEquals("۱٬۲۳۴٬۵۶۷٫۵", format(n("1234567.5")))
+            assertEquals("۱٬۲۳۴٬۵۶۸", money(n("1234567.5")))
+            assertEquals("۱۲٫۳۵", usdAmount(n("12.346")))
+            assertEquals("۰٫۰۰۱۵", usdAmount(n("0.001477")))
+            assertEquals("+۲٫۳۵٪", formatPercent(n("2.346")))
+            assertEquals("-۱٫۲٪", formatPercent(n("-1.2")))
+            assertEquals("۱۴۰۵/۰۷/۱۳ ۱۲:۳۰", persianDigits("1405/07/13 12:30"))
         } finally {
             Locale.setDefault(original)
         }
+    }
+
+    @Test
+    fun weightedPortfolioDailyChangeAndSorting() {
+        val holdings = listOf(
+            holding("طلا", "10", CATEGORY_GOLD),
+            holding("رمپنا", "100", CATEGORY_STOCKS),
+            holding("دستی", "1", CATEGORY_OTHER, manual = true, price = n("10000000"))
+        )
+        val quotes = mapOf(
+            "طلا" to Quote(n("3000000"), UNIT_TOMAN, "", change = n("2.0")),
+            "رمپنا" to Quote(n("100000"), UNIT_TOMAN, "", change = n("-4.0"))
+        )
+        // طلا = 30M (+2%), رمپنا = 10M (-4%), دستی = 10M (no change)
+        // Weighted change = (30*2 + 10*(-4)) / 40 = +20 / 40 = +0.50%
+        val rowsByValue = valued(holdings, quotes, zero, HoldingSort.VALUE_DESC)
+        assertEquals(listOf("طلا", "دستی", "رمپنا"), rowsByValue.map { it.holding.id })
+        val daily = portfolioDailyChange(rowsByValue)
+        assertNotNull(daily)
+        assertEquals(0, n("0.50").compareTo(daily))
+
+        val rowsByChange = valued(holdings, quotes, zero, HoldingSort.CHANGE_DESC)
+        assertEquals(listOf("طلا", "رمپنا", "دستی"), rowsByChange.map { it.holding.id })
+
+        val rowsByName = valued(holdings, quotes, zero, HoldingSort.NAME_ASC)
+        assertEquals(listOf("دستی", "رمپنا", "طلا"), rowsByName.map { it.holding.id })
     }
 
     @Test

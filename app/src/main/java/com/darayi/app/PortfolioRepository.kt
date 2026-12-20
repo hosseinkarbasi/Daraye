@@ -36,6 +36,8 @@ interface PortfolioStorage {
     fun writeApiKey(key: String)
     fun readManualFx(): String
     fun writeManualFx(fx: String)
+    fun readHideBalances(): Boolean
+    fun writeHideBalances(hide: Boolean)
 }
 
 class SharedPrefsPortfolioStorage(context: Context) : PortfolioStorage {
@@ -59,6 +61,11 @@ class SharedPrefsPortfolioStorage(context: Context) : PortfolioStorage {
     override fun readManualFx(): String = prefs.getString("usd", "") ?: ""
     override fun writeManualFx(fx: String) {
         prefs.edit().putString("usd", fx).apply()
+    }
+
+    override fun readHideBalances(): Boolean = prefs.getBoolean("hideBalances", false)
+    override fun writeHideBalances(hide: Boolean) {
+        prefs.edit().putBoolean("hideBalances", hide).apply()
     }
 }
 
